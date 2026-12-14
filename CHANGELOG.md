@@ -4,6 +4,9 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+- **Setting an agent up "with uvx" now writes a command that starts.** `plunger install --via uvx` (and the same choice in the window, and the default when Plunger itself runs from uv's cache) wrote `uvx plunger-cli mcp`, which fails: the package is `plunger-cli` but its program is `plunger`. It now writes `uvx --from plunger-cli plunger mcp`. If you set an agent up this way, run `plunger install` again.
+
 ## [0.8.2] - 2026-12-14
 
 Long JWTs can be kept, a secret is never sent as an empty string, and several security advisories are fixed.

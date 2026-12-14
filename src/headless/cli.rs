@@ -248,7 +248,7 @@ plunger install --list                 the tools it knows, and which look instal
 agent: claude-code, cursor, kiro, codex, windsurf, vscode, gemini, or all (default: the ones found)
   --scope project|user   a project folder (default) or every project of this user
   --dir PATH             the project folder (default: the current folder)
-  --via exe|uvx          start the server from this program (default) or with `uvx plunger-cli mcp`
+  --via exe|uvx          start the server from this program (default) or with `uvx --from plunger-cli plunger mcp`
   --no-mcp               only write the steering          --no-steering   only register the server
   --dry-run              show what would change, write nothing
 
@@ -472,7 +472,7 @@ fn dispatch(args: Vec<String>) -> Result<i32, Exit> {
             print_json(&serde_json::json!({
                 "scope": if scope == Scope::Project { "project" } else { "user" },
                 "project_dir": if scope == Scope::Project { Some(project.display().to_string()) } else { None },
-                "server": match &via { Via::Exe(p) => p.display().to_string(), Via::Uvx => "uvx plunger-cli mcp".to_string() },
+                "server": via.command_line(),
                 "dry_run": dry_run,
                 "changes": changes,
             }));

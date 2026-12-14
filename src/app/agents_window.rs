@@ -114,7 +114,7 @@ impl ApiTesterApp {
                     ui.label("Start the server from");
                     changed |= ui.radio_value(&mut dialog.via_uvx, false, "this copy of Plunger").changed();
                     changed |= ui
-                        .radio_value(&mut dialog.via_uvx, true, "uvx plunger-cli")
+                        .radio_value(&mut dialog.via_uvx, true, "uvx (from PyPI)")
                         .on_hover_text("Needs Python's uv. The tool downloads Plunger the first time it starts the server, so there is nothing to keep in place.")
                         .changed();
                 });

@@ -14,7 +14,11 @@ pub const STEERING: &str = include_str!("../../docs/steering/plunger.md");
 
 const STEERING_DESCRIPTION: &str = "Use whenever you need to call an HTTP API or test an endpoint: send the request through Plunger (MCP or CLI) instead of curl, Invoke-RestMethod, Invoke-WebRequest or a script. Keeps secrets out of the transcript and returns only the values you select.";
 
-/// How the agent starts the server: this program, or `uvx plunger-cli` (fetched on first use).
+/// What `uvx` runs. The package is `plunger-cli` but the program in it is `plunger`, so it has to
+/// be named with `--from`: `uvx plunger-cli mcp` finds no program and the server never starts.
+const UVX_ARGS: [&str; 4] = ["--from", "plunger-cli", "plunger", "mcp"];
+
+/// How the agent starts the server: this program, or uv's copy of it (fetched on first use).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Via {
     Exe(PathBuf),
@@ -22,10 +26,18 @@ pub enum Via {
 }
 
 impl Via {
+    /// The command line, for showing to the person.
+    pub fn command_line(&self) -> String {
+        match self {
+            Via::Exe(path) => path.display().to_string(),
+            Via::Uvx => format!("uvx {}", UVX_ARGS.join(" ")),
+        }
+    }
+
     fn server(&self) -> mcp_install::Server {
         match self {
             Via::Exe(path) => mcp_install::Server::new("plunger", path.to_string_lossy().into_owned()).arg("mcp"),
-            Via::Uvx => mcp_install::Server::new("plunger", "uvx").args(["plunger-cli", "mcp"]),
+            Via::Uvx => mcp_install::Server::new("plunger", "uvx").args(UVX_ARGS),
         }
     }
 }
@@ -57,7 +69,7 @@ pub fn default_via_exe() -> Via {
 }
 
 /// How an agent should start the server: this program, unless it is running from uv's temporary
-/// cache (`uvx plunger-cli ...`), whose path will not be there next time.
+/// cache (`uvx --from plunger-cli plunger ...`), whose path will not be there next time.
 pub fn default_via() -> Via {
     match std::env::current_exe() {
         Ok(path) => {
@@ -109,7 +121,8 @@ mod tests {
         let o = Options { steering: false, ..options(Scope::Project, Via::Uvx) };
         install(&[Agent::Cursor], &home, &project, &o);
         let v: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(project.join(".cursor/mcp.json")).unwrap()).unwrap();
-        assert_eq!(v["mcpServers"]["plunger"], serde_json::json!({"command": "uvx", "args": ["plunger-cli", "mcp"]}));
+        assert_eq!(v["mcpServers"]["plunger"], serde_json::json!({"command": "uvx", "args": ["--from", "plunger-cli", "plunger", "mcp"]}));
+        assert_eq!(Via::Uvx.command_line(), "uvx --from plunger-cli plunger mcp");
     }
 
     #[test]

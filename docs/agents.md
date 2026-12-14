@@ -26,7 +26,7 @@ plunger install                       # the tools it finds, for the current proj
 plunger install claude-code cursor    # or name them: claude-code, cursor, kiro, codex, windsurf, vscode, gemini
 plunger install all --scope user      # every project of this user
 plunger install --dry-run             # show what would change, write nothing
-plunger install --via uvx             # start the server with `uvx plunger-cli mcp` (nothing to keep in place)
+plunger install --via uvx             # start the server with `uvx --from plunger-cli plunger mcp` (nothing to keep in place)
 ```
 
 In the window, **File > Set up AI agents...** shows the same choices, lists the files it would change, and writes them when you press Install.

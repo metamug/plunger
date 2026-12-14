@@ -3,7 +3,7 @@ requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
 # Plunger is a Rust program. maturin packs the compiled `plunger` binary into a platform wheel, so
-# `pipx install plunger-cli` or `uvx plunger-cli mcp` puts a `plunger` command on the PATH. There is no
+# `pipx install plunger-cli` or `uvx --from plunger-cli plunger mcp` puts a `plunger` command on the PATH. There is no
 # Python code in it. The version comes from Cargo.toml.
 [project]
 name = "plunger-cli"
