@@ -1,6 +1,6 @@
 [package]
 name = "plunger"
-version = "0.8.1"
+version = "0.8.2"
 edition = "2021"
 description = "Plunger: a quick, lightweight desktop tool for sending HTTP requests, with no CORS restrictions."
 license = "MIT"
@@ -26,7 +26,7 @@ reqwest = { version = "0.13", default-features = false, features = ["blocking", 
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = { version = "1", features = ["derive"] }
 egui_json_tree = "0.17"
-rusqlite = { version = "0.40", features = ["bundled"] }
+rusqlite = { version = "0.41", features = ["bundled"] }
 directories = "6"
 shell-words = "1"
 rfd = { version = "0.17", default-features = false }
@@ -37,7 +37,7 @@ sha2 = { version = "0.11", default-features = false }
 time = { version = "0.3", features = ["formatting", "parsing", "local-offset"] }
 # Headless modes: read the GUI's saved state, and serve MCP over stdio.
 ron = "0.12"
-rmcp = { version = "3.5", default-features = false, features = ["server", "macros", "transport-io"] }
+rmcp = { version = "3.9", default-features = false, features = ["server", "macros", "transport-io"] }
 tokio = { version = "1", features = ["rt", "macros", "io-std"] }
 jaq-core = "3"
 jaq-std = "3"

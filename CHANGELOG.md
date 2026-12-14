@@ -4,6 +4,13 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-14
+
+Long JWTs can be kept, a secret is never sent as an empty string, and several security advisories are fixed.
+
+### Security
+- Updated dependencies with published advisories: `rmcp` 3.14.0 (RUSTSEC-2026-0457, 0461, 0462), bundled SQLite via `libsqlite3-sys` 0.39.1 (CVE-2026-119375, RUSTSEC-2026-0459), `serde_json` 1.0.157 (RUSTSEC-2026-0649, 0650: a stack overflow on untrusted input) and `url` 2.5.9 (RUSTSEC-2026-0592).
+
 ### Fixed
 - **A large secret, such as a long JWT, can be kept** (#271). Windows Credential Manager holds at most 2,560 bytes in one credential, so saving anything longer failed. A longer secret is now split over several credentials and put back together, up to 64 KB.
 - **A secret with no value is never sent as an empty string.** A secret that was not kept, or that the credential store no longer has, was silently replaced by nothing and the request went out. It is now refused like an undefined variable, saying why, and nothing is sent.
@@ -350,7 +357,8 @@ Workflows get a window of their own, the toolkit is current (egui 0.36), and the
 
 First public release: send requests with params, headers, JSON, form-urlencoded, raw and multipart bodies; `{{variables}}`; secrets kept in Windows Credential Manager on request; curl and HAR import; local history; TLS-skip for local servers.
 
-[Unreleased]: https://github.com/metamug/plunger/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/metamug/plunger/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/metamug/plunger/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/metamug/plunger/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/metamug/plunger/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/metamug/plunger/compare/v0.7.3...v0.7.4

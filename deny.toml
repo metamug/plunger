@@ -9,7 +9,11 @@
 [advisories]
 version = 2
 yanked = "deny"
-ignore = []
+ignore = [
+    # chrono is marked unmaintained (no vulnerability, and there is no newer release). It comes in through
+    # rmcp and schemars, not through Plunger's own code; drop this once they move off it.
+    "RUSTSEC-2026-0543",
+]
 
 [licenses]
 version = 2
