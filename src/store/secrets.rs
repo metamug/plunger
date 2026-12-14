@@ -6,14 +6,109 @@ use crate::domain::model::PersistedState;
 use std::collections::{HashMap, HashSet};
 
 pub const SERVICE: &str = "Plunger";
-/// Windows Credential Manager caps a credential at 2560 bytes.
+/// Windows Credential Manager caps one credential at 2560 bytes; a longer secret is split over several.
 pub const MAX_SECRET_BYTES: usize = 2500;
+/// The longest secret that is kept at all (the same as any variable).
+pub const MAX_STORED_SECRET_BYTES: usize = 64 * 1024;
 const BEARER_KEY: &str = "bearer";
 
 pub trait SecretStore {
     fn get(&self, key: &str) -> Result<Option<String>, String>;
     fn set(&self, key: &str, value: &str) -> Result<(), String>;
     fn delete(&self, key: &str) -> Result<(), String>;
+}
+
+// ---- large secrets ----------------------------------------------------------------------------------------
+//
+// One credential holds at most 2,560 bytes on Windows, and a JWT is often longer. A longer value is split
+// over several credentials, `key#<generation>.<index>`, and the credential at `key` holds only a marker
+// naming them. The pieces of a new value are written under a new generation before the marker is switched,
+// so a reader never sees half of one value and half of another.
+
+/// What the entry at `key` says when the value is split: this marker, then `generation:count`.
+const SPLIT_MARKER: &str = "\u{1}plunger-split\u{1}";
+
+fn split_marker(value: &str) -> Option<(u64, usize)> {
+    let (generation, count) = value.strip_prefix(SPLIT_MARKER)?.split_once(':')?;
+    Some((generation.parse().ok()?, count.parse().ok()?))
+}
+
+fn piece_key(key: &str, generation: u64, index: usize) -> String {
+    format!("{key}#{generation}.{index}")
+}
+
+/// `value` in pieces of at most [`MAX_SECRET_BYTES`], cut between characters.
+fn pieces(value: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = value;
+    while !rest.is_empty() {
+        let mut end = rest.len().min(MAX_SECRET_BYTES);
+        while !rest.is_char_boundary(end) {
+            end -= 1;
+        }
+        out.push(&rest[..end]);
+        rest = &rest[end..];
+    }
+    out
+}
+
+fn delete_pieces(raw: &dyn SecretStore, key: &str, (generation, count): (u64, usize)) {
+    for index in 0..count {
+        let _ = raw.delete(&piece_key(key, generation, index));
+    }
+}
+
+/// Reads `key`, joining the pieces of a split value.
+pub fn get_split(raw: &dyn SecretStore, key: &str) -> Result<Option<String>, String> {
+    let Some(entry) = raw.get(key)? else { return Ok(None) };
+    let Some((generation, count)) = split_marker(&entry) else { return Ok(Some(entry)) };
+    let mut value = String::new();
+    for index in 0..count {
+        match raw.get(&piece_key(key, generation, index))? {
+            Some(piece) => value.push_str(&piece),
+            None => return Err("part of this secret is missing from the credential store; set it again".into()),
+        }
+    }
+    Ok(Some(value))
+}
+
+/// Stores `value` at `key`, splitting it when it is too long for one credential. On an error nothing
+/// half-written is left behind.
+pub fn set_split(raw: &dyn SecretStore, key: &str, value: &str) -> Result<(), String> {
+    let old = raw.get(key).ok().flatten().as_deref().and_then(split_marker);
+    if value.len() <= MAX_SECRET_BYTES && !value.starts_with(SPLIT_MARKER) {
+        raw.set(key, value)?;
+    } else {
+        if value.len() > MAX_STORED_SECRET_BYTES {
+            return Err(format!("the value is {} bytes; the limit is {MAX_STORED_SECRET_BYTES}", value.len()));
+        }
+        let generation = old.map_or(1, |(g, _)| g.wrapping_add(1));
+        let parts = pieces(value);
+        let written = (parts.len(), generation);
+        let result = parts
+            .iter()
+            .enumerate()
+            .try_for_each(|(index, part)| raw.set(&piece_key(key, generation, index), part))
+            .and_then(|()| raw.set(key, &format!("{SPLIT_MARKER}{generation}:{}", parts.len())));
+        if let Err(e) = result {
+            delete_pieces(raw, key, (written.1, written.0));
+            return Err(e);
+        }
+    }
+    if let Some(old) = old {
+        delete_pieces(raw, key, old);
+    }
+    Ok(())
+}
+
+/// Removes `key` and any pieces it names.
+pub fn delete_split(raw: &dyn SecretStore, key: &str) -> Result<(), String> {
+    let old = raw.get(key).ok().flatten().as_deref().and_then(split_marker);
+    raw.delete(key)?;
+    if let Some(old) = old {
+        delete_pieces(raw, key, old);
+    }
+    Ok(())
 }
 
 /// The real store: Windows Credential Manager / macOS Keychain. On other
@@ -42,10 +137,29 @@ impl OsStore {
     }
 }
 
+/// One credential each, with the platform's size limit; [`OsStore`] adds the splitting on top.
+#[cfg(any(windows, target_os = "macos"))]
+struct OneEntry<'a>(&'a OsStore);
+
 #[cfg(any(windows, target_os = "macos"))]
 impl SecretStore for OsStore {
     fn get(&self, key: &str) -> Result<Option<String>, String> {
-        match self.entry(key)?.get_secret() {
+        get_split(&OneEntry(self), key)
+    }
+
+    fn set(&self, key: &str, value: &str) -> Result<(), String> {
+        set_split(&OneEntry(self), key, value)
+    }
+
+    fn delete(&self, key: &str) -> Result<(), String> {
+        delete_split(&OneEntry(self), key)
+    }
+}
+
+#[cfg(any(windows, target_os = "macos"))]
+impl SecretStore for OneEntry<'_> {
+    fn get(&self, key: &str) -> Result<Option<String>, String> {
+        match self.0.entry(key)?.get_secret() {
             Ok(bytes) => String::from_utf8(bytes).map(Some).map_err(|e| e.to_string()),
             Err(keyring::Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
@@ -53,11 +167,11 @@ impl SecretStore for OsStore {
     }
 
     fn set(&self, key: &str, value: &str) -> Result<(), String> {
-        self.entry(key)?.set_secret(value.as_bytes()).map_err(|e| e.to_string())
+        self.0.entry(key)?.set_secret(value.as_bytes()).map_err(|e| e.to_string())
     }
 
     fn delete(&self, key: &str) -> Result<(), String> {
-        match self.entry(key)?.delete_credential() {
+        match self.0.entry(key)?.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
             Err(e) => Err(e.to_string()),
         }
@@ -141,9 +255,9 @@ impl SecretSync {
         }
 
         for (key, value) in &desired {
-            if value.len() > MAX_SECRET_BYTES {
+            if value.len() > MAX_STORED_SECRET_BYTES {
                 problems.push(format!(
-                    "A secret is too long to remember ({} bytes; the limit is {MAX_SECRET_BYTES}).",
+                    "A secret is too long to remember ({} bytes; the limit is {MAX_STORED_SECRET_BYTES}).",
                     value.len()
                 ));
                 continue;
@@ -335,11 +449,69 @@ mod tests {
     #[test]
     fn oversized_secrets_are_refused_with_a_message_not_silently_dropped() {
         let store = MemoryStore::default();
-        let s = state(vec![var("big", &"x".repeat(MAX_SECRET_BYTES + 1), true, true)]);
+        let s = state(vec![var("big", &"x".repeat(MAX_STORED_SECRET_BYTES + 1), true, true)]);
         let problems = SecretSync::default().persist(&store, &s, "");
         assert_eq!(problems.len(), 1);
         assert!(problems[0].contains("too long"), "{problems:?}");
         assert!(keys(&store).is_empty());
+    }
+
+    /// A store with the platform's limit, optionally refusing after a number of writes.
+    struct Limited {
+        inner: MemoryStore,
+        writes_left: std::cell::Cell<usize>,
+    }
+
+    impl SecretStore for Limited {
+        fn get(&self, key: &str) -> Result<Option<String>, String> {
+            self.inner.get(key)
+        }
+        fn set(&self, key: &str, value: &str) -> Result<(), String> {
+            if value.len() > 2560 {
+                return Err("Attribute 'secret' is longer than platform limit of 2560 chars".into());
+            }
+            if self.writes_left.get() == 0 {
+                return Err("the store is full".into());
+            }
+            self.writes_left.set(self.writes_left.get() - 1);
+            self.inner.set(key, value)
+        }
+        fn delete(&self, key: &str) -> Result<(), String> {
+            self.inner.delete(key)
+        }
+    }
+
+    fn limited(writes_left: usize) -> Limited {
+        Limited { inner: MemoryStore::default(), writes_left: std::cell::Cell::new(writes_left) }
+    }
+
+    #[test]
+    fn a_secret_longer_than_one_credential_is_split_and_put_back_together() {
+        let store = limited(usize::MAX);
+        // multi-byte characters straddle the cut points
+        let jwt = format!("eyJ{}", "é✓x".repeat(3_000));
+        set_split(&store, "k", &jwt).unwrap();
+        assert!(store.inner.data.borrow().len() > 2);
+        assert!(store.inner.data.borrow().values().all(|v| v.len() <= 2560));
+        assert_eq!(get_split(&store, "k").unwrap().as_deref(), Some(jwt.as_str()));
+        // replaced by a shorter one, and then removed: no piece stays behind
+        set_split(&store, "k", "short").unwrap();
+        assert_eq!(store.inner.data.borrow().len(), 1);
+        set_split(&store, "k", &jwt).unwrap();
+        delete_split(&store, "k").unwrap();
+        assert!(store.inner.data.borrow().is_empty());
+    }
+
+    #[test]
+    fn a_failed_write_of_a_long_secret_leaves_no_half_value() {
+        let store = limited(2);
+        assert!(set_split(&store, "k", &"z".repeat(10_000)).is_err());
+        assert!(store.inner.data.borrow().is_empty(), "{:?}", store.inner.data.borrow().keys().collect::<Vec<_>>());
+        // and a missing piece is an error, never a shortened value
+        let store = limited(usize::MAX);
+        set_split(&store, "k", &"z".repeat(10_000)).unwrap();
+        store.inner.data.borrow_mut().remove(&piece_key("k", 1, 1));
+        assert!(get_split(&store, "k").unwrap_err().contains("missing"));
     }
 
     #[test]
@@ -397,6 +569,19 @@ mod tests {
         let biggest = "x".repeat(MAX_SECRET_BYTES);
         store.set(&key, &biggest).unwrap();
         assert_eq!(store.get(&key).unwrap().unwrap().len(), MAX_SECRET_BYTES);
+
+        // a JWT far past one credential's limit is split, replaced, and removed with all its pieces
+        let jwt = format!("eyJ.{}.é", "a".repeat(9_000));
+        store.set(&key, &jwt).unwrap();
+        assert_eq!(store.get(&key).unwrap().as_deref(), Some(jwt.as_str()));
+        let other = "b".repeat(6_000);
+        store.set(&key, &other).unwrap();
+        assert_eq!(store.get(&key).unwrap().as_deref(), Some(other.as_str()));
+        store.set(&key, "short again").unwrap();
+        assert_eq!(store.get(&key).unwrap().as_deref(), Some("short again"));
+        for generation in 1..=2 {
+            assert_eq!(OneEntry(&store).get(&piece_key(&key, generation, 0)).unwrap(), None, "old pieces are removed");
+        }
 
         store.delete(&key).unwrap();
         assert_eq!(store.get(&key).unwrap(), None);

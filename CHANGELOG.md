@@ -4,6 +4,11 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Fixed
+- **A large secret, such as a long JWT, can be kept** (#271). Windows Credential Manager holds at most 2,560 bytes in one credential, so saving anything longer failed. A longer secret is now split over several credentials and put back together, up to 64 KB.
+- **A secret with no value is never sent as an empty string.** A secret that was not kept, or that the credential store no longer has, was silently replaced by nothing and the request went out. It is now refused like an undefined variable, saying why, and nothing is sent.
+- A failed save of a secret no longer leaves the previous value behind to be sent by mistake: it is removed, and the error says so.
+
 ## [0.8.1] - 2026-11-04
 
 What a real Metabase and Jira session cost an agent, and what hid the reason when a request failed.
@@ -345,7 +350,9 @@ Workflows get a window of their own, the toolkit is current (egui 0.36), and the
 
 First public release: send requests with params, headers, JSON, form-urlencoded, raw and multipart bodies; `{{variables}}`; secrets kept in Windows Credential Manager on request; curl and HAR import; local history; TLS-skip for local servers.
 
-[Unreleased]: https://github.com/metamug/plunger/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/metamug/plunger/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/metamug/plunger/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/metamug/plunger/compare/v0.7.4...v0.8.0
 [0.7.4]: https://github.com/metamug/plunger/compare/v0.7.3...v0.7.4
 [0.7.3]: https://github.com/metamug/plunger/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/metamug/plunger/compare/v0.7.1...v0.7.2

@@ -25,7 +25,7 @@ All of the following stays on your device, in the app's local data folder:
 
 ## Credentials
 
-Bearer tokens and variables marked secret are not written to any file. They are held in memory and are gone when you close the app, unless you tick "remember" for that value. Remembered values are stored in the Windows Credential Manager, which is part of Windows and protected by your Windows account. "Forget saved secrets" in the app removes them. An AI agent can use only the secrets you have chosen to remember, by name; it never sees the value.
+Bearer tokens and variables marked secret are not written to any file. They are held in memory and are gone when you close the app, unless you tick "remember" for that value. Remembered values are stored in the Windows Credential Manager, which is part of Windows and protected by your Windows account. One entry there holds at most 2,560 bytes, so a longer value (a large JWT) is kept in several entries, named `...#1.0`, `...#1.1` and so on, up to 64 KB; removing the secret removes them all. "Forget saved secrets" in the app removes them. An AI agent can use only the secrets you have chosen to remember, by name; it never sees the value.
 
 ## Files
 

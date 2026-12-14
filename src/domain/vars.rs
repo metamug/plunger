@@ -13,6 +13,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub struct Resolver<'a> {
     vars: &'a [Variable],
     undefined: BTreeSet<String>,
+    /// Those of `undefined` that exist but are secrets with no value.
+    valueless: BTreeSet<String>,
 }
 
 impl<'a> Resolver<'a> {
@@ -20,6 +22,7 @@ impl<'a> Resolver<'a> {
         Self {
             vars,
             undefined: BTreeSet::new(),
+            valueless: BTreeSet::new(),
         }
     }
 
@@ -118,6 +121,9 @@ impl<'a> Resolver<'a> {
         }
         if is_valid_name(name) || environment_name(name).is_some() {
             self.undefined.insert(name.to_string());
+            if self.vars.iter().any(|v| v.name.trim() == name && v.is_secret() && v.value.is_empty()) {
+                self.valueless.insert(name.to_string());
+            }
         }
         Resolved::Undefined
     }
@@ -132,7 +138,8 @@ impl<'a> Resolver<'a> {
         if name.starts_with('$') {
             return dynamic_value(name);
         }
-        self.vars.iter().find(|v| v.name.trim() == name).map(|v| v.value.clone())
+        // a secret with no value (not kept, or the credential store no longer has it) is not an empty string
+        self.vars.iter().find(|v| v.name.trim() == name).filter(|v| !(v.is_secret() && v.value.is_empty())).map(|v| v.value.clone())
     }
 
     pub fn finish(self) -> Result<(), String> {
@@ -140,8 +147,14 @@ impl<'a> Resolver<'a> {
             return Ok(());
         }
         let names: Vec<String> = self.undefined.iter().map(|n| format!("{{{{{n}}}}}")).collect();
+        let without = if self.valueless.is_empty() {
+            String::new()
+        } else {
+            let listed: Vec<&str> = self.valueless.iter().map(String::as_str).collect();
+            format!(" ({} is a secret with no stored value: it was not kept, or the credential store no longer has it)", listed.join(", "))
+        };
         Err(format!(
-            "Undefined variable{}: {}. Define {} in Tools > Variables.",
+            "Undefined variable{}: {}{without}. Define {} in Tools > Variables.",
             if names.len() == 1 { "" } else { "s" },
             names.join(", "),
             if names.len() == 1 { "it" } else { "them" },
@@ -406,6 +419,23 @@ mod tests {
         let (out, res) = resolve("a{{empty}}b");
         assert_eq!(out, "ab");
         assert!(res.is_ok());
+    }
+
+    #[test]
+    fn a_secret_with_no_value_is_refused_not_sent_empty() {
+        let vars = vec![
+            Variable { name: "jwt".into(), value: String::new(), secret: true, remember: true },
+            Variable { name: "api_token".into(), value: String::new(), secret: false, remember: false },
+            Variable { name: "note".into(), value: String::new(), secret: false, remember: false },
+        ];
+        let mut r = Resolver::new(&vars);
+        assert_eq!(r.apply("a={{note}}&b={{jwt}}&c={{api_token}}"), "a=&b={{jwt}}&c={{api_token}}", "an ordinary empty variable stays empty");
+        let error = r.finish().unwrap_err();
+        assert!(error.starts_with("Undefined variables: {{api_token}}, {{jwt}}") && error.contains("no stored value"), "{error}");
+        // a default or an optional placeholder still works
+        let mut r = Resolver::new(&vars);
+        assert_eq!(r.apply("{{jwt|none}}/{{jwt?}}"), "none/");
+        assert!(r.finish().is_ok());
     }
 
     #[test]

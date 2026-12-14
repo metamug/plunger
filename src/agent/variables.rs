@@ -77,9 +77,17 @@ pub(super) fn set_variable_in(
     }
     let secret = secret.unwrap_or(false) || is_sensitive_header(name);
     if secret {
-        store
-            .set(&engine::agent_secret_key(name), value)
-            .map_err(|e| format!("Couldn't keep the secret in the system credential store: {e}"))?;
+        if let Err(e) = store.set(&engine::agent_secret_key(name), value) {
+            let mut message = format!("Couldn't keep the secret in the system credential store: {e}");
+            // Sending the value this one was meant to replace would be worse than sending nothing: drop it, and
+            // leave the variable without a value, which a send refuses.
+            if existing.iter().any(|v| v.name == name) {
+                let _ = store.delete(&engine::agent_secret_key(name));
+                history.set_agent_variable(name, "", true, source).map_err(|e| e.to_string())?;
+                message.push_str(&format!(". The previous value of `{name}` was removed so it is not sent by mistake"));
+            }
+            return Err(message);
+        }
         history.set_agent_variable(name, "", true, source).map_err(|e| e.to_string())?;
     } else {
         // A plain value replacing a secret of the same name must not leave the old secret behind.
