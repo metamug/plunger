@@ -77,6 +77,9 @@ pub fn execute(req: OutgoingRequest) -> SendResult {
     // reqwest is built without a TLS provider (its default one is large); install ring, once.
     static TLS_PROVIDER: std::sync::Once = std::sync::Once::new();
     TLS_PROVIDER.call_once(|| {
+        // ring is deprecated from rustls 0.23.48 for lacking post-quantum key exchange; the replacement
+        // (aws-lc-rs) needs a C toolchain and makes the program much larger, so ring stays for now.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
     let client = reqwest::blocking::Client::builder()
