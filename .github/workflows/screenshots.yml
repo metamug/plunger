@@ -20,7 +20,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS (Apple Silicon), os: macos-14 }
+          - { name: macOS (Apple Silicon), os: macos-15 }
           - { name: macOS (Intel), os: macos-15-intel }
     steps:
       - uses: actions/checkout@v7

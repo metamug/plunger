@@ -6,6 +6,7 @@ use crate::domain::model::PersistedState;
 use std::collections::{HashMap, HashSet};
 
 pub const SERVICE: &str = "Plunger";
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// Windows Credential Manager caps one credential at 2560 bytes; a longer secret is split over several.
 pub const MAX_SECRET_BYTES: usize = 2500;
 /// The longest secret that is kept at all (the same as any variable).
@@ -25,18 +26,22 @@ pub trait SecretStore {
 // naming them. The pieces of a new value are written under a new generation before the marker is switched,
 // so a reader never sees half of one value and half of another.
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// What the entry at `key` says when the value is split: this marker, then `generation:count`.
 const SPLIT_MARKER: &str = "\u{1}plunger-split\u{1}";
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn split_marker(value: &str) -> Option<(u64, usize)> {
     let (generation, count) = value.strip_prefix(SPLIT_MARKER)?.split_once(':')?;
     Some((generation.parse().ok()?, count.parse().ok()?))
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn piece_key(key: &str, generation: u64, index: usize) -> String {
     format!("{key}#{generation}.{index}")
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// `value` in pieces of at most [`MAX_SECRET_BYTES`], cut between characters.
 fn pieces(value: &str) -> Vec<&str> {
     let mut out = Vec::new();
@@ -52,12 +57,14 @@ fn pieces(value: &str) -> Vec<&str> {
     out
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn delete_pieces(raw: &dyn SecretStore, key: &str, (generation, count): (u64, usize)) {
     for index in 0..count {
         let _ = raw.delete(&piece_key(key, generation, index));
     }
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// Reads `key`, joining the pieces of a split value.
 pub fn get_split(raw: &dyn SecretStore, key: &str) -> Result<Option<String>, String> {
     let Some(entry) = raw.get(key)? else { return Ok(None) };
@@ -72,6 +79,7 @@ pub fn get_split(raw: &dyn SecretStore, key: &str) -> Result<Option<String>, Str
     Ok(Some(value))
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// Stores `value` at `key`, splitting it when it is too long for one credential. On an error nothing
 /// half-written is left behind.
 pub fn set_split(raw: &dyn SecretStore, key: &str, value: &str) -> Result<(), String> {
@@ -101,6 +109,7 @@ pub fn set_split(raw: &dyn SecretStore, key: &str, value: &str) -> Result<(), St
     Ok(())
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 /// Removes `key` and any pieces it names.
 pub fn delete_split(raw: &dyn SecretStore, key: &str) -> Result<(), String> {
     let old = raw.get(key).ok().flatten().as_deref().and_then(split_marker);

@@ -71,7 +71,7 @@ jobs:
   # builds and tests the Intel build; this catches a macOS-only failure on every push.
   macos:
     name: Build and test (macOS)
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
