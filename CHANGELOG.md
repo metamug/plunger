@@ -4,8 +4,15 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-14
+
+The complete release of what 0.8.2 started: 0.8.2 reached GitHub for Windows, Linux and Intel Macs only and never reached PyPI, because the macOS runner it was built on had been retired.
+
 ### Fixed
 - **Setting an agent up "with uvx" now writes a command that starts.** `plunger install --via uvx` (and the same choice in the window, and the default when Plunger itself runs from uv's cache) wrote `uvx plunger-cli mcp`, which fails: the package is `plunger-cli` but its program is `plunger`. It now writes `uvx --from plunger-cli plunger mcp`. If you set an agent up this way, run `plunger install` again.
+
+### Changed
+- Builds for Apple Silicon run on `macos-15`. Updated `rustls` 0.23.48, `sha2` 0.11.3, `ron` 0.12.3 and `tokio` 1.54.1.
 
 ## [0.8.2] - 2026-12-14
 
@@ -360,7 +367,8 @@ Workflows get a window of their own, the toolkit is current (egui 0.36), and the
 
 First public release: send requests with params, headers, JSON, form-urlencoded, raw and multipart bodies; `{{variables}}`; secrets kept in Windows Credential Manager on request; curl and HAR import; local history; TLS-skip for local servers.
 
-[Unreleased]: https://github.com/metamug/plunger/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/metamug/plunger/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/metamug/plunger/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/metamug/plunger/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/metamug/plunger/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/metamug/plunger/compare/v0.7.4...v0.8.0
