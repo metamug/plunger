@@ -29,7 +29,7 @@ egui_json_tree = "0.17"
 rusqlite = { version = "0.41", features = ["bundled"] }
 directories = "6"
 shell-words = "1"
-rfd = { version = "0.17", default-features = false }
+rfd = { version = "0.18", default-features = false }
 # The TLS provider reqwest uses: ring is far smaller than the aws-lc-rs that reqwest 0.13 picks by default.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 # hashes the lines of the audit log
