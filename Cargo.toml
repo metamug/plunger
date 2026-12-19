@@ -25,7 +25,7 @@ egui = "0.36"
 reqwest = { version = "0.13", default-features = false, features = ["blocking", "multipart", "rustls-no-provider"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 serde = { version = "1", features = ["derive"] }
-egui_json_tree = "0.17"
+egui_json_tree = "0.19"
 rusqlite = { version = "0.41", features = ["bundled"] }
 directories = "6"
 shell-words = "1"
