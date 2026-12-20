@@ -1287,7 +1287,7 @@ mod tests {
         let result = run_steps("w", &[s], &BTreeMap::new(), |_| Ok(reply(200, r#"{"data": {}}"#)), |n, _, _| Ok(info(n)));
         assert!(!result.ok);
         let error = result.steps[0].error.as_deref().unwrap();
-        assert!(error.contains("could not set `id`") && error.contains("no `id`"), "{error}");
+        assert!(error.contains("could not set `id`") && error.contains("no key id"), "{error}");
     }
 
     #[test]

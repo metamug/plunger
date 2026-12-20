@@ -238,7 +238,7 @@ pub fn json_path(value: &Value, path: &str) -> Result<Value, String> {
                 (Segment::Key(k), Value::Object(map)) => match map.get(k) {
                     Some(v) => next.push(v),
                     None if fanned => next.push(&Value::Null),
-                    None => return Err(format!("no `{k}` in the response (at `{path}`)")),
+                    None => return Err(format!("no key {k} (at `{path}`)")),
                 },
                 (Segment::Index(n), Value::Array(items)) => match items.get(*n) {
                     Some(v) => next.push(v),
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn a_missing_part_says_where_it_stopped() {
         let v = json!({"a": [1]});
-        assert!(json_path(&v, "$.b").unwrap_err().contains("no `b`"));
+        assert!(json_path(&v, "$.b").unwrap_err().contains("no key b"));
         assert!(json_path(&v, "$.a[3]").unwrap_err().contains("array has 1"));
         assert!(json_path(&v, "$.a.b").unwrap_err().contains("not inside an object"));
         assert!(json_path(&v, "$[0]").unwrap_err().contains("not inside an array"));
@@ -398,7 +398,7 @@ mod tests {
         assert_eq!(json_path(&v, "$.fields.assignee").unwrap(), json!(null));
         assert_eq!(json_path(&v, "$.fields.assignee.displayName").unwrap(), json!(null));
         assert_eq!(json_path(&v, "$.fields.assignee.avatars[0].url").unwrap(), json!(null));
-        assert!(json_path(&v, "$.fields.reporter").unwrap_err().contains("no `reporter`"));
+        assert!(json_path(&v, "$.fields.reporter").unwrap_err().contains("no key reporter"));
         assert!(json_path(&v, "$.fields.labels[0]").unwrap_err().contains("array has 0"));
     }
 
