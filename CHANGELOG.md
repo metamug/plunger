@@ -4,6 +4,8 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+- `problems` in a send's answer: each failed `select` path is one short line (`select $.nope: no key nope`), and at most five are listed, then `and N more`.
+
 ## [0.8.3] - 2026-12-14
 
 The complete release of what 0.8.2 started: 0.8.2 reached GitHub for Windows, Linux and Intel Macs only and never reached PyPI, because the macOS runner it was built on had been retired.

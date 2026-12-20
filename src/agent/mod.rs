@@ -388,6 +388,9 @@ fn apply_header_mode(shaped: &mut AgentResponse, every_header: Vec<engine::NameV
 /// How much of an error answer's body is kept when `select` leaves the body out.
 const ERROR_BODY_CHARS: usize = 400;
 
+/// How many failed `select` paths are named in `problems`; the rest are counted as `and N more`.
+const MAX_PROBLEMS_LISTED: usize = 5;
+
 fn apply_select(shaped: &mut AgentResponse, raw: &ResponseData, paths: &[String], scrubber: &Scrubber) {
     let mut selected = BTreeMap::new();
     let mut failed = 0;
@@ -398,9 +401,17 @@ fn apply_select(shaped: &mut AgentResponse, raw: &ResponseData, paths: &[String]
             }
             Err(err) => {
                 failed += 1;
-                shaped.problems.push(format!("could not select `{path}`: {err}"));
+                if failed <= MAX_PROBLEMS_LISTED {
+                    // one line per path: the reason without the path it already names
+                    let suffix = format!(" (at `{path}`)");
+                    let reason = err.strip_suffix(&suffix).unwrap_or(&err);
+                    shaped.problems.push(format!("select {path}: {reason}"));
+                }
             }
         }
+    }
+    if failed > MAX_PROBLEMS_LISTED {
+        shaped.problems.push(format!("and {} more", failed - MAX_PROBLEMS_LISTED));
     }
     if failed > 0 && selected.is_empty() {
         shaped.selected = Some(selected);
@@ -812,7 +823,24 @@ mod tests {
         assert_eq!(out.selected.as_ref().unwrap()["$.key"], "PRJ-1");
         assert!(out.json.is_none() && out.body.is_none(), "the whole body is not returned when something was selected");
         let said = out.problems.join(" | ");
-        assert!(said.contains("could not select `$.nope.x`") && said.contains("1 of 2"), "{said}");
+        assert!(said.contains("select $.nope.x: no key nope") && said.contains("1 of 2"), "{said}");
+    }
+
+    #[test]
+    fn failed_select_paths_are_one_short_line_each_capped_at_five() {
+        let raw = response_with(r#"{"key": "PRJ-1"}"#);
+        let mut out = shaped(serde_json::json!({"key": "PRJ-1"}));
+        let paths: Vec<String> = ["$.a", "$.b", "$.c", "$.d"].iter().map(|p| p.to_string()).collect();
+        apply_select(&mut out, &raw, &paths, &Scrubber::new(&PersistedState::default(), ""));
+        assert_eq!(out.problems.len(), 5, "{:?}", out.problems);
+        assert_eq!(out.problems[0], "select $.a: no key a");
+        assert!(out.problems.iter().all(|p| !p.contains("(at")), "{:?}", out.problems);
+
+        let many: Vec<String> = (0..8).map(|i| format!("$.x{i}")).collect();
+        let mut out = shaped(serde_json::json!({"key": "PRJ-1"}));
+        apply_select(&mut out, &raw, &many, &Scrubber::new(&PersistedState::default(), ""));
+        assert!(out.problems.iter().any(|p| p == "and 3 more"), "{:?}", out.problems);
+        assert_eq!(out.problems.iter().filter(|p| p.starts_with("select ")).count(), 5);
     }
 
     #[test]
