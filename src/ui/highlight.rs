@@ -190,6 +190,41 @@ pub fn header_lines(text: &str, vars: &[Variable]) -> LayoutJob {
     job
 }
 
+/// A response header name, in the key colour.
+pub fn header_name(name: &str) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    append(&mut job, name, &FontId::monospace(13.0), palette().json[1]);
+    job
+}
+
+/// A response header value, word by word: URLs (also inside `<...>` as in `Link`) in the string
+/// colour, numbers (`content-length`, `retry-after`) in the number colour, the rest plain.
+pub fn header_value(value: &str) -> LayoutJob {
+    let [_, _, string, number, _, default] = palette().json;
+    let font = FontId::monospace(13.0);
+    let mut job = LayoutJob::default();
+    let mut rest = value;
+    while !rest.is_empty() {
+        let start = rest.find(|c: char| !c.is_whitespace()).unwrap_or(rest.len());
+        append(&mut job, &rest[..start], &font, default);
+        rest = &rest[start..];
+        let end = rest.find(char::is_whitespace).unwrap_or(rest.len());
+        let word = &rest[..end];
+        let bare = word.trim_matches(|c: char| matches!(c, '<' | '>' | ';' | ','));
+        let lower = bare.to_ascii_lowercase();
+        let color = if lower.starts_with("http://") || lower.starts_with("https://") {
+            string
+        } else if !bare.is_empty() && bare.chars().all(|c| c.is_ascii_digit()) {
+            number
+        } else {
+            default
+        };
+        append(&mut job, word, &font, color);
+        rest = &rest[end..];
+    }
+    job
+}
+
 /// `key=value` lines or an `a=1&b=2` string: keys, `=` and `&` apart from values.
 pub fn form_body(text: &str) -> LayoutJob {
     let [punct, key, string, _, _, default] = palette().json;
@@ -337,6 +372,22 @@ mod tests {
         assert_eq!(color("{{$uuid}}"), palette().accent_text);
         assert_eq!(color("{{ base }}"), palette().accent_text);
         assert!(!variable_is_defined("", &vars));
+    }
+
+    #[test]
+    fn header_values_keep_their_text_and_colour_urls_and_numbers() {
+        let [_, _, string, number, _, default] = palette().json;
+        for sample in ["", "  42 ", "<https://h/next>; rel=\"next\", <https://h/last>; rel=\"last\"", "text/html; charset=utf-8", "a\tb\n c"] {
+            let job = header_value(sample);
+            assert_eq!(job.text, sample);
+            let joined: String = job.sections.iter().map(|s| &job.text[s.byte_range.start.0..s.byte_range.end.0]).collect();
+            assert_eq!(joined, sample);
+        }
+        let job = header_value("<https://h/next>; rel=\"next\" 42");
+        assert_eq!(color_of(&job, "<https://h/next>;"), string);
+        assert_eq!(color_of(&job, "42"), number);
+        assert_eq!(pieces(&job).iter().find(|(t, _)| t.contains("rel=")).unwrap().1, default);
+        assert_ne!(color_of(&job, "42"), default);
     }
 
     #[test]
