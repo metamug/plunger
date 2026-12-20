@@ -416,8 +416,8 @@ impl Tab {
                         ui,
                         |ui| {
                             for (k, v) in &resp.headers {
-                                ui.label(egui::RichText::new(k).monospace().weak());
-                                ui.add(egui::Label::new(egui::RichText::new(v).monospace()).wrap());
+                                ui.label(crate::ui::highlight::header_name(k));
+                                ui.add(egui::Label::new(crate::ui::highlight::header_value(v)).wrap());
                                 ui.end_row();
                             }
                         },
