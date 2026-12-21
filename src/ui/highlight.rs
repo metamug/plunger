@@ -261,7 +261,7 @@ pub fn body(text: &str) -> LayoutJob {
     }
     let trimmed = text.trim_start();
     if trimmed.starts_with('{') || trimmed.starts_with('[') {
-        crate::ui::json_view::highlight_json(text)
+        crate::ui::json_view::highlight_json(text, None)
     } else if trimmed.starts_with('<') {
         markup(text)
     } else if !trimmed.contains('\n') && trimmed.contains('=') && !trimmed.contains(' ') {

@@ -200,12 +200,13 @@ impl Tab {
     }
 
     fn render_json_editor(&mut self, ui: &mut egui::Ui) {
+        let variables = &self.state.variables;
         let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap_width: f32| -> std::sync::Arc<egui::Galley> {
             let text = text.as_str();
             let mut job = if text.len() > crate::ui::highlight::LARGE_TEXT_BYTES {
                 crate::ui::highlight::plain(text, palette().json[5])
             } else {
-                highlight_json(text)
+                highlight_json(text, Some(variables.as_slice()))
             };
             job.wrap.max_width = f32::INFINITY;
             let _ = wrap_width;
