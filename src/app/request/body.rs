@@ -134,7 +134,6 @@ impl Tab {
             BodyMode::Xml => self.render_xml_editor(ui),
             BodyMode::Multipart => self.render_multipart_editor(ui),
             BodyMode::UrlEncoded => {
-                ui.label(egui::RichText::new("One key=value per line").weak());
                 let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
                     let text = text.as_str();
                     let mut job = crate::ui::highlight::form_body(text);
@@ -145,6 +144,7 @@ impl Tab {
                 body_box(ui, "body-urlencoded", |ui| {
                     ui.add(
                         theme::area(&mut self.state.urlencoded_body)
+                            .hint_text("One key=value per line")
                             .desired_rows(rows)
                             .desired_width(f32::INFINITY)
                             .font(egui::TextStyle::Monospace)
