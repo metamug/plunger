@@ -865,3 +865,35 @@ fn saved_requests_and_workflows_are_shown_by_group_and_groups_fold() {
     draw(&mut a);
     assert!(a.saved_entries.iter().any(|e| e.name.as_deref() == Some("create issue")));
 }
+/// Every piece of text egui lays out in one frame, placeholders included.
+fn drawn_text(app: &mut ApiTesterApp) -> Vec<String> {
+    fn collect(shape: &egui::Shape, out: &mut Vec<String>) {
+        match shape {
+            egui::Shape::Text(text) => out.push(text.galley.text().to_string()),
+            egui::Shape::Vec(shapes) => shapes.iter().for_each(|s| collect(s, out)),
+            _ => {}
+        }
+    }
+    let ctx = egui::Context::default();
+    theme::apply_theme(&ctx, ThemeChoice::Dark);
+    let mut out = Vec::new();
+    let mut full = ctx.run_ui(egui::RawInput::default(), |ui| app.render_ui(ui));
+    for clipped in &full.shapes {
+        collect(&clipped.shape, &mut out);
+    }
+    full.textures_delta.clear();
+    out
+}
+
+#[test]
+fn url_encoded_hint_is_a_placeholder_not_a_permanent_sentence() {
+    let mut a = app(busy_state());
+    a.tab_mut().request_tab = RequestTab::Body;
+    a.tab_mut().state.body_mode = BodyMode::UrlEncoded;
+    a.tab_mut().state.urlencoded_body = "a=1".into();
+    let texts = drawn_text(&mut a);
+    assert!(
+        !texts.iter().any(|t| t == "One key=value per line"),
+        "the hint sentence must not be drawn above a filled form body: {texts:?}"
+    );
+}

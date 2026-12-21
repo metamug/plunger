@@ -53,8 +53,6 @@ impl ApiTesterApp {
             .default_width(560.0)
             .open(&mut open)
             .show(ctx, |ui| {
-                ui.label(egui::RichText::new("curl (bash or cmd) or PowerShell, e.g. DevTools: right-click a request > Copy.").weak().small());
-                ui.add_space(4.0);
                 let mut layouter = |ui: &egui::Ui, text: &dyn egui::TextBuffer, wrap_width: f32| {
                     let text = text.as_str();
                     let mut job = highlight::command(text);
@@ -62,14 +60,16 @@ impl ApiTesterApp {
                     ui.ctx().fonts_mut(|fonts| fonts.layout_job(job))
                 };
                 egui::ScrollArea::vertical().max_height(CURL_BOX_HEIGHT).show(ui, |ui| {
-                    let edit = ui.add(
-                        theme::area(text)
-                            .desired_rows(8)
-                            .desired_width(f32::INFINITY)
-                            .font(egui::TextStyle::Monospace)
-                            .layouter(&mut layouter)
-                            .hint_text("curl 'https://api.example.com/resource' -H 'Authorization: Bearer ...' -d '{...}'"),
-                    );
+                    let edit = ui
+                        .add(
+                            theme::area(text)
+                                .desired_rows(8)
+                                .desired_width(f32::INFINITY)
+                                .font(egui::TextStyle::Monospace)
+                                .layouter(&mut layouter)
+                                .hint_text("curl 'https://api.example.com/resource' -H 'Authorization: Bearer ...' -d '{...}'"),
+                        )
+                        .on_hover_text("curl (bash or cmd) or PowerShell, e.g. DevTools: right-click a request > Copy.");
                     if std::mem::take(focus) {
                         edit.request_focus();
                     }

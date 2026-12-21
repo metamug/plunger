@@ -4,6 +4,9 @@ All notable changes to Plunger. The format follows [Keep a Changelog](https://ke
 
 ## [Unreleased]
 
+### Changed
+- The body editor and the curl import dialog no longer show permanent hint sentences. The form-body hint is now the field's placeholder, and the curl import hint appears on hover over the text box.
+
 ## [0.8.3] - 2026-12-14
 
 The complete release of what 0.8.2 started: 0.8.2 reached GitHub for Windows, Linux and Intel Macs only and never reached PyPI, because the macOS runner it was built on had been retired.
